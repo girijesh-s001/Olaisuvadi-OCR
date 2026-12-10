@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# training outputs and extracted datasets
+runs/
+results/
+exports/
+*.zip
+
+# large weights (track with git-lfs or keep out of git)
+*.pt
+*.pred.jpg
+*.pred.json
+
+# secrets, private metadata, splits, and raw datasets
+.env
+.env.*
+*.pem
+*.key
+dataset/
+checkpoints/
+data/metadata.csv
+data/splits/*.json
+docs/images/pipeline.png
+docs/images/provenance.png
+docs/images/evaluation.png
+docs/images/results.png
