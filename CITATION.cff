@@ -3,7 +3,7 @@ message: "If you use this software or dataset, please cite it as below."
 title: "Olaisuvadi-OCR: Single-Stage Glyph Detection for Thirukkural Tamil Palm-Leaf Manuscripts"
 type: software
 license: MIT
-repository-code: "https://github.com/AshvittaS/Olaisuvadi-OCR"
+repository-code: "https://github.com/girijesh-s001/Olaisuvadi-OCR"
 keywords:
   - tamil-ocr
   - palm-leaf-manuscripts
