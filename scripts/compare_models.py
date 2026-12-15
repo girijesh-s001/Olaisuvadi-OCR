@@ -42,7 +42,14 @@ from palmocr.metrics import (  # noqa: E402
     match,
     xywh_to_xyxy,
 )
-from palmocr.text import edit_distance, group_lines, normalize_orthography, to_unicode, word_accuracy  # noqa: E402
+from palmocr.text import (  # noqa: E402
+    couplet_accuracy,
+    edit_distance,
+    group_lines,
+    normalize_orthography,
+    to_unicode,
+    word_accuracy,
+)
 
 
 def load_test(data, split, metadata="", human_only=False):
@@ -111,6 +118,7 @@ def eval_checkpoint(arch, ckpt, test_recs, device, thr=CONF_THR, class_aware=Tru
         r["uerr"], r["utok"] = edit_distance(list(ref_u), list(hyp_u)), len(ref_u)
         r["nerr"], r["ntok"] = edit_distance(list(ref_n), list(hyp_n)), len(ref_n)
         r["word_acc"] = word_accuracy(ref_u, hyp_u)
+        r["couplet_acc"] = couplet_accuracy(ref_u.splitlines(), hyp_u.splitlines())
         r["line_err"] = line_grouping_error(pred, gb, gc, vocab)
         rows.append(r)
 
@@ -132,6 +140,7 @@ def summarise(rows, idx=None):
         ucer=s["uerr"] / max(s["utok"], 1),
         ncer=s["nerr"] / max(s["ntok"], 1),
         word_acc=float(np.mean([r["word_acc"] for r in rs])),
+        couplet_acc=float(np.mean([r["couplet_acc"] for r in rs])),
         line_err=float(np.mean([r["line_err"] for r in rs])),
     )
 
@@ -218,6 +227,7 @@ def main():
         ucer_m, _ = mean_sd([s["ucer"] for s in seed_summaries])
         ncer_m, _ = mean_sd([s["ncer"] for s in seed_summaries])
         wacc_m, _ = mean_sd([s["word_acc"] for s in seed_summaries])
+        cacc_m, _ = mean_sd([s["couplet_acc"] for s in seed_summaries])
         lerr_m, _ = mean_sd([s["line_err"] for s in seed_summaries])
         macro_m, _ = mean_sd([sr["cls_summary"]["macro_f1"] for sr in seed_runs])
         rare_rec_m, _ = mean_sd([sr["cls_summary"]["rare_recall"] for sr in seed_runs])
@@ -243,6 +253,7 @@ def main():
             unicode_cer=round(ucer_m, 4),
             unicode_cer_norm=round(ncer_m, 4),
             word_acc=round(wacc_m, 4),
+            couplet_acc=round(cacc_m, 4),
             line_err=round(lerr_m, 4),
             p_f1_vs_ref=round(pf, 4),
             p_cer_vs_ref=round(pc, 4),

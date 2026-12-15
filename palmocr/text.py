@@ -136,3 +136,23 @@ def couplet_accuracy(ref_lines, hyp_lines):
     hits = sum(i < len(hyp_c) and unicodedata.normalize("NFC", r) == unicodedata.normalize("NFC", hyp_c[i])
                for i, r in enumerate(ref_c))
     return hits / len(ref_c)
+
+
+def collate_variants(ref_lines, hyp_lines):
+    """Align critical-edition reference lines with OCR output lines to extract variant readings."""
+    import difflib
+
+    variants = []
+    for li, (r_line, h_line) in enumerate(zip(ref_lines, hyp_lines), 1):
+        rw = unicodedata.normalize("NFC", r_line).split()
+        hw = unicodedata.normalize("NFC", h_line).split()
+        sm = difflib.SequenceMatcher(None, rw, hw)
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag != "equal":
+                variants.append(dict(
+                    line=li,
+                    type=tag,
+                    reference=" ".join(rw[i1:i2]),
+                    manuscript=" ".join(hw[j1:j2]),
+                ))
+    return variants

@@ -145,10 +145,18 @@ def main():
     ap.add_argument("--bs", type=int, default=128)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, nargs="+", default=None, help="run multiple seeds e.g. --seeds 0 1 2")
     a = ap.parse_args()
 
-    random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
-    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    seeds = a.seeds if a.seeds is not None else [a.seed]
+    base_out = Path(a.out)
+    for seed in seeds:
+        _run_one_seed(a, seed, base_out / f"seed_{seed}" if len(seeds) > 1 else base_out)
+
+
+def _run_one_seed(a, seed, out):
+    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    out.mkdir(parents=True, exist_ok=True)
     root = resolve_data(a.data, out / "data")
     samples = collect_samples(root)
     tr = split_samples(samples, a.split, "train")
@@ -185,7 +193,8 @@ def main():
         acc = ok / max(tot, 1)
         if acc > best_acc:
             best_acc = acc
-            torch.save({"model": clf.state_dict(), "vocab": vocab, "val_acc": acc}, out / "best.pt")
+            torch.save({"model": clf.state_dict(), "arch": "seg_cls", "vocab": vocab,
+                        "val_acc": acc, "seed": seed}, out / "best.pt")
         print(f"ep {ep + 1:2d}/{a.epochs} | val patch acc {acc:.4f}")
 
     ck = torch.load(out / "best.pt", map_location=dev, weights_only=False)

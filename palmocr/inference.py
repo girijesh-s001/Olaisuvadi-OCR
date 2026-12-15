@@ -100,6 +100,28 @@ def load_faster_rcnn_checkpoint(ck, device):
     return _Wrapper(), vocab, ck
 
 
+def load_seg_cls_checkpoint(ck, device):
+    """Load a segment-then-classify checkpoint saved by scripts/baseline_segment_classify.py."""
+    from scripts.baseline_segment_classify import PatchClassifier, predict_seg_cls
+
+    vocab = ck["vocab"]
+    clf = PatchClassifier(len(vocab)).to(device).eval()
+    clf.load_state_dict(ck["model"])
+
+    class _Wrapper:
+        is_detector = True
+
+        def parameters(self):
+            return clf.parameters()
+
+        @torch.no_grad()
+        def predict_bgr(self, img_bgr, dev, thr=CONF_THR, class_aware=True, nms_iou=NMS_IOU):
+            det = predict_seg_cls(clf, img_bgr, dev)
+            return det[det[:, 4] > thr] if len(det) else det
+
+    return _Wrapper(), vocab, ck
+
+
 def load_checkpoint(path, device, arch=None):
     """Returns (model, vocab, ckpt). `arch` is required for older checkpoints that don't store it."""
     ck = torch.load(path, map_location=device, weights_only=False)
@@ -108,6 +130,8 @@ def load_checkpoint(path, device, arch=None):
         raise ValueError(f"{path} has no 'arch' key - pass the architecture name explicitly")
     if arch == "faster_rcnn":
         return load_faster_rcnn_checkpoint(ck, device)
+    if arch == "seg_cls":
+        return load_seg_cls_checkpoint(ck, device)
     vocab = ck["vocab"]
     model = build_model(arch, len(vocab)).to(device).eval()
     model.load_state_dict(ck["model"])

@@ -23,6 +23,7 @@ dataset/
 checkpoints/
 data/metadata.csv
 data/splits/*.json
+*.pdf
 docs/images/pipeline.png
 docs/images/provenance.png
 docs/images/evaluation.png

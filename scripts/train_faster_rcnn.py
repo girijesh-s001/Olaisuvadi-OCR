@@ -75,10 +75,20 @@ def main():
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--eval_every", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, nargs="+", default=None, help="run multiple seeds e.g. --seeds 0 1 2")
     a = ap.parse_args()
 
-    random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
-    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    seeds = a.seeds if a.seeds is not None else [a.seed]
+    base_out = Path(a.out)
+    for seed in seeds:
+        _train_one_seed(a, seed, base_out / f"seed_{seed}" if len(seeds) > 1 else base_out)
+
+
+def _train_one_seed(a, seed, out):
+    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    out.mkdir(parents=True, exist_ok=True)
     root = resolve_data(a.data, out / "data")
     samples = collect_samples(root)
     tr = split_samples(samples, a.split, "train")
@@ -110,7 +120,7 @@ def main():
             tot_loss += float(loss.item())
         print(f"ep {ep + 1:3d}/{a.epochs} loss {tot_loss / max(len(dl), 1):.3f}")
         if (ep + 1) % a.eval_every == 0 or ep + 1 == a.epochs:
-            ck = {"model": model.state_dict(), "arch": "faster_rcnn", "vocab": vocab, "epoch": ep + 1, "seed": a.seed}
+            ck = {"model": model.state_dict(), "arch": "faster_rcnn", "vocab": vocab, "epoch": ep + 1, "seed": seed}
             wrapper, _, _ = load_faster_rcnn_checkpoint(ck, dev)
             m = evaluate(wrapper, val, vocab, c2i, dev)
             print("  val:", m)

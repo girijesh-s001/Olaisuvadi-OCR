@@ -19,7 +19,7 @@ from palmocr.export import to_pagexml, to_tei  # noqa: E402
 from palmocr.inference import decode  # noqa: E402
 from palmocr.metrics import class_support_report, confusion_summary, score_image  # noqa: E402
 from palmocr.models import MODELS, TRAIN_DEFAULTS, build_model  # noqa: E402
-from palmocr.text import group_lines, normalize_orthography, to_unicode  # noqa: E402
+from palmocr.text import collate_variants, couplet_accuracy, group_lines, normalize_orthography, to_unicode  # noqa: E402
 
 
 class TestModelsAndParity(unittest.TestCase):
@@ -62,6 +62,10 @@ class TestDecoderTextMetricsExport(unittest.TestCase):
     def test_unicode_numerals_and_pulli_normalization(self):
         self.assertEqual(to_unicode(["ெ", "க", "ா", "௬", "001"]), "கொ௬")
         self.assertEqual(normalize_orthography("க்ஷே"), normalize_orthography("கஷெ"))
+        self.assertAlmostEqual(couplet_accuracy(["அகர முதல", "ஆதி பகவன்"], ["அகர முதல", "ஆதி பகவன்"]), 1.0)
+        vars_out = collate_variants(["அகர முதல"], ["அகர முத்ல"])
+        self.assertEqual(len(vars_out), 1)
+        self.assertEqual(vars_out[0]["type"], "replace")
 
     def test_skew_line_grouping_and_metrics(self):
         vocab = ["க", "ா", "ம"]
@@ -197,6 +201,27 @@ class TestEndToEndScripts(unittest.TestCase):
                 "--out", str(Path(tmp) / "seg_cls"), "--epochs", "1", "--bs", "8",
             ])
             self.assertTrue((Path(tmp) / "seg_cls" / "test_results.csv").exists())
+
+            # Verify seg_cls integrates into compare_models.py and --test_frac works in make_split.py
+            frac_split = Path(tmp) / "split_frac.json"
+            subprocess.check_call([
+                sys.executable, str(ROOT / "scripts" / "make_split.py"),
+                "--data", str(root), "--metadata", str(meta_path),
+                "--out", str(frac_split), "--test_frac", "0.3", "--val_frac", "0.2",
+                "--min_boxes", "10", "--max_model_frac", "0.0",
+            ])
+            sp_frac = json.loads(frac_split.read_text(encoding="utf-8"))
+            self.assertEqual(len(sp_frac["test"]), 2)
+            self.assertEqual(len(sp_frac["val"]), 2)
+
+            subprocess.check_call([
+                sys.executable, str(ROOT / "scripts" / "compare_models.py"),
+                "--data", str(root), "--split", str(split_path),
+                "--model", f"NoSE=proposed_no_se:{run_dir / 'seed_0' / 'best.pt'}",
+                "--model", f"SegCls=seg_cls:{Path(tmp) / 'seg_cls' / 'best.pt'}",
+                "--boot", "20", "--out", str(Path(tmp) / "results_with_segcls.csv"),
+            ])
+            self.assertTrue((Path(tmp) / "results_with_segcls.csv").exists())
 
 
 if __name__ == "__main__":
