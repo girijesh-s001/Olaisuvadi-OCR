@@ -81,6 +81,9 @@ def load_faster_rcnn_checkpoint(ck, device):
     class _Wrapper:
         is_detector = True
 
+        def parameters(self):
+            return net.parameters()
+
         @torch.no_grad()
         def predict_bgr(self, img_bgr, dev, thr=CONF_THR, class_aware=True, nms_iou=NMS_IOU):
             rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0

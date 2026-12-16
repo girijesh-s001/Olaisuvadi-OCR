@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from palmocr.data import GlyphDataset, collect_records, make_targets  # noqa: E402
 from palmocr.export import to_pagexml, to_tei  # noqa: E402
-from palmocr.inference import decode  # noqa: E402
+from palmocr.inference import decode, load_faster_rcnn_checkpoint  # noqa: E402
 from palmocr.metrics import class_support_report, confusion_summary, score_image  # noqa: E402
 from palmocr.models import MODELS, TRAIN_DEFAULTS, build_model  # noqa: E402
 from palmocr.text import collate_variants, couplet_accuracy, group_lines, normalize_orthography, to_unicode  # noqa: E402
@@ -42,6 +42,14 @@ class TestModelsAndParity(unittest.TestCase):
         keys = set(m.state_dict())
         self.assertTrue(any(".se." in k for k in keys))
         self.assertTrue(any("ctx.br." in k for k in keys))
+
+    def test_faster_rcnn_wrapper_interface(self):
+        from torchvision.models.detection import fasterrcnn_resnet50_fpn
+        net = fasterrcnn_resnet50_fpn(weights=None, weights_backbone=None, num_classes=5)
+        ck = {"model": net.state_dict(), "arch": "faster_rcnn", "vocab": ["க", "ா", "ம", "௬"]}
+        w, vocab, _ = load_faster_rcnn_checkpoint(ck, torch.device("cpu"))
+        self.assertEqual(len(vocab), 4)
+        self.assertGreater(sum(p.numel() for p in w.parameters()), 0)
 
 
 class TestDecoderTextMetricsExport(unittest.TestCase):
