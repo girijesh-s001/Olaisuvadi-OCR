@@ -50,6 +50,7 @@ class TestModelsAndParity(unittest.TestCase):
         w, vocab, _ = load_faster_rcnn_checkpoint(ck, torch.device("cpu"))
         self.assertEqual(len(vocab), 4)
         self.assertGreater(sum(p.numel() for p in w.parameters()), 0)
+        self.assertIs(w.eval(), w)
 
 
 class TestDecoderTextMetricsExport(unittest.TestCase):
