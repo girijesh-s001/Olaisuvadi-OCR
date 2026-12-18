@@ -31,7 +31,7 @@ def _estimate_skew_rad(items, max_deg=10.0):
     return float(np.clip(ang, -lim, lim))
 
 
-def _cluster_lines(dets, vocab, deskew=True):
+def _cluster_lines(dets, vocab, deskew=False):
     """Cluster N x 6 detections into reading-order lines. Returns list of [(cx, cy, h, label, orig_idx), ...]."""
     if len(dets) == 0:
         return []
@@ -53,12 +53,12 @@ def _cluster_lines(dets, vocab, deskew=True):
     return [sorted(l, key=lambda t: t[0]) for l in lines]
 
 
-def group_lines(dets, vocab, deskew=True):
+def group_lines(dets, vocab, deskew=False):
     """dets: N x 6. Returns list of lines, each a list of glyph tokens in reading order."""
     return [[t[3] for t in line] for line in _cluster_lines(dets, vocab, deskew=deskew)]
 
 
-def line_ids(dets, vocab, deskew=True):
+def line_ids(dets, vocab, deskew=False):
     """Returns array of 0-based line indices aligned with `dets` rows."""
     ids = np.zeros(len(dets), dtype=int)
     for li, line in enumerate(_cluster_lines(dets, vocab, deskew=deskew)):
