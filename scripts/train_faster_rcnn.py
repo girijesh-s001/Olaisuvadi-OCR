@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Standard two-stage detector baseline: Faster R-CNN (ResNet-50 FPN, trained from scratch).
+Standard two-stage detector baseline: Faster R-CNN (ResNet-50 FPN, COCO-pretrained by default).
 
 Uses the exact same train / val split, saves checkpoints with `arch="faster_rcnn"` so
 scripts/compare_models.py, scripts/infer.py, and app.py can evaluate it directly.
@@ -20,7 +20,8 @@ import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from torch.utils.data import DataLoader, Dataset  # noqa: E402
-from torchvision.models.detection import fasterrcnn_resnet50_fpn  # noqa: E402
+from torchvision.models.detection import FasterRCNN_ResNet50_FPN_Weights, fasterrcnn_resnet50_fpn  # noqa: E402
+from torchvision.models.detection.faster_rcnn import FastRCNNPredictor  # noqa: E402
 
 from palmocr.config import BASE_SCALE  # noqa: E402
 from palmocr.data import collect_samples, resolve_data, split_samples  # noqa: E402
@@ -76,6 +77,7 @@ def main():
     ap.add_argument("--eval_every", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--seeds", type=int, nargs="+", default=None, help="run multiple seeds e.g. --seeds 0 1 2")
+    ap.add_argument("--no_pretrained", action="store_true", help="train from scratch instead of COCO-pretrained weights")
     a = ap.parse_args()
 
     seeds = a.seeds if a.seeds is not None else [a.seed]
@@ -102,7 +104,19 @@ def _train_one_seed(a, seed, out):
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ds = CropDetDataset(tr, c2i)
     dl = DataLoader(ds, a.bs, shuffle=True, collate_fn=lambda batch: tuple(zip(*batch)))
-    model = fasterrcnn_resnet50_fpn(weights=None, weights_backbone=None, num_classes=len(vocab) + 1).to(dev)
+    if a.no_pretrained:
+        model = fasterrcnn_resnet50_fpn(
+            weights=None, weights_backbone=None, num_classes=len(vocab) + 1,
+            min_size=400, max_size=3200, box_detections_per_img=1000,
+        ).to(dev)
+    else:
+        model = fasterrcnn_resnet50_fpn(
+            weights=FasterRCNN_ResNet50_FPN_Weights.DEFAULT,
+            min_size=400, max_size=3200, box_detections_per_img=1000,
+        )
+        in_features = model.roi_heads.box_predictor.cls_score.in_features
+        model.roi_heads.box_predictor = FastRCNNPredictor(in_features, len(vocab) + 1)
+        model = model.to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
 
     best = -1.0

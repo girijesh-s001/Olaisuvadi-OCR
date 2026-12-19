@@ -74,7 +74,10 @@ def load_faster_rcnn_checkpoint(ck, device):
     from torchvision.models.detection import fasterrcnn_resnet50_fpn
 
     vocab = ck["vocab"]
-    net = fasterrcnn_resnet50_fpn(weights=None, weights_backbone=None, num_classes=len(vocab) + 1)
+    net = fasterrcnn_resnet50_fpn(
+        weights=None, weights_backbone=None, num_classes=len(vocab) + 1,
+        min_size=400, max_size=3200, box_detections_per_img=1000,
+    )
     net.load_state_dict(ck["model"])
     net.to(device).eval()
 
